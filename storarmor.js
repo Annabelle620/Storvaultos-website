@@ -15,8 +15,8 @@
     const link = document.getElementById('demo-download');
     link.href = download;
     link.hidden = false;
-    document.getElementById('demo-availability').textContent = 'Free for Windows 10 or 11, 64-bit. Extract the archive and open StorArmor Offline.exe.';
-    document.getElementById('demo-faq').textContent = 'Yes. Download and extract the demo archive, then open StorArmor Offline.exe. The demo uses fictional records separate from your company data. Demo changes do not transfer into your licensed company.';
+    document.getElementById('demo-availability').textContent = 'Free for Windows 10 or 11, 64-bit. Run the installer, then open StorArmor Offline to try the demo.';
+    document.getElementById('demo-faq').textContent = 'Yes. Download and run the Windows installer, then open StorArmor Offline. The demo uses fictional records separate from your company data. Demo changes do not transfer into your licensed company.';
   }
   const dialog = document.getElementById('image-dialog');
   const large = document.getElementById('large-preview');
