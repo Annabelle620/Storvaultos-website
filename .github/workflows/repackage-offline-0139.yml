@@ -1,0 +1,64 @@
+name: Repackage StorArmor Offline 0.1.39
+on:
+  push:
+    branches: [offline-installer-v0.1.39]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and unpack the published Offline build
+        shell: pwsh
+        run: |
+          New-Item -Type Directory -Path payload,project,tools,out | Out-Null
+          $uri = 'https://github.com/Annabelle620/Storvaultos-website/releases/download/offline-v0.1.37/StorArmor-Offline-Portable-0.1.37-x64.7z'
+          Invoke-WebRequest $uri -OutFile payload.7z
+          if ((Get-FileHash payload.7z).Hash -ne 'E6068CEA910A9D1545A137FCA94E9A35B048F56C643B287FCBEEA96E8D52F4E1') {
+            throw 'The published 0.1.37 source archive digest does not match.'
+          }
+          & 'C:\Program Files\7-Zip\7z.exe' x payload.7z '-opayload' -y -bso0 -bsp0
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path 'payload/StorArmor Offline.exe')) { throw 'Offline extraction failed.' }
+          npm install --prefix tools --no-audit --no-fund electron-builder@26.15.3 @electron/asar@3.4.1
+          if ($LASTEXITCODE -ne 0) { throw 'The installer tools could not be prepared.' }
+      - name: Build the Windows installer
+        shell: pwsh
+        run: |
+          node .github/scripts/repackage-offline-0139.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Version preparation failed.' }
+          Push-Location project
+          try {
+            node ../tools/node_modules/electron-builder/cli.js --win nsis --x64 --prepackaged "$env:GITHUB_WORKSPACE/payload" --publish never
+            if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
+          } finally { Pop-Location }
+      - name: Verify a silent install and generate the checksum
+        shell: pwsh
+        run: |
+          $installer = Join-Path $PWD 'out/StorArmor-Offline-Setup-0.1.39-x64.exe'
+          if ((Get-Item $installer).VersionInfo.ProductVersion -notmatch '^0\.1\.38') { throw 'Wrong installer version.' }
+          $installTo = Join-Path $env:RUNNER_TEMP 'StorArmorInstallCheck'
+          $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$installTo" -PassThru -Wait -WindowStyle Hidden
+          if ($process.ExitCode -ne 0 -or !(Test-Path "$installTo/StorArmor Offline.exe")) { throw 'Installer smoke test failed.' }
+          if ((Get-FileHash "$installTo/resources/app.asar").Hash -ne (Get-FileHash 'payload/resources/app.asar').Hash) { throw 'Installed application differs from the prepared application.' }
+          $digest = (Get-FileHash $installer).Hash.ToLower()
+          "$digest  StorArmor-Offline-Setup-0.1.39-x64.exe" | Set-Content out/SHA256SUMS.txt -Encoding ascii
+      - name: Publish the verified website download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create offline-v0.1.39 out/StorArmor-Offline-Setup-0.1.39-x64.exe out/SHA256SUMS.txt --target main --title 'StorArmor Offline 0.1.39' --notes 'Windows installer for the StorArmor Offline demo and licensed edition. Print older ledger payments and receipts for closed units.'
+          if ($LASTEXITCODE -ne 0) { throw 'The verified executable could not be published.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StorArmor-Offline-Installer-0.1.39
+          path: |
+            out/StorArmor-Offline-Setup-0.1.39-x64.exe
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
