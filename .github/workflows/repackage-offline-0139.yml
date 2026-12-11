@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = Join-Path $PWD 'out/StorArmor-Offline-Setup-0.1.39-x64.exe'
-          if ((Get-Item $installer).VersionInfo.ProductVersion -notmatch '^0\.1\.38') { throw 'Wrong installer version.' }
+          if ((Get-Item $installer).VersionInfo.ProductVersion -notmatch '^0\.1\.39') { throw 'Wrong installer version.' }
           $installTo = Join-Path $env:RUNNER_TEMP 'StorArmorInstallCheck'
           $process = Start-Process -FilePath $installer -ArgumentList "/S /D=$installTo" -PassThru -Wait -WindowStyle Hidden
           if ($process.ExitCode -ne 0 -or !(Test-Path "$installTo/StorArmor Offline.exe")) { throw 'Installer smoke test failed.' }
